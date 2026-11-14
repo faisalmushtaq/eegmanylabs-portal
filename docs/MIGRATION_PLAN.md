@@ -605,8 +605,8 @@ The programme lead answered these questions on 13 November 2026. Where the answe
 8. The community vocabulary sheet stays the system of record, imported read-only.
 9. The candidate papers stay archived in the source records, and neither candidates nor interest votes become records.
 10. Contributor lists of unpublished manuscripts are visible to the replication team only.
-11 and 12. The programme lead will check the mapping of the contributor sheets and the meaning of their columns.
-13. Whether two tabs were removed from source F is unknown, so the importer keeps failing its preview if the set of tabs changes.
+11 and 12 (answered on 14 November 2026). The five contributor sheets and their mapping to AmodioJost2007, AmodioMaster2008, Boksem2006, BuschVanRullen2010 and DelCul2007 are right, and all five are sign-up tables, so their lists can still change. Whether further sheets exist is not known, and the import continues with these five. In the BuschVanRullen2010 sheet the column headed `Funding 2` is the ORCID column. In the AmodioMaster2008 sheet the unheaded first column is the order in publication, the unheaded tick-box column is agreement with the current version of the manuscript, as in AmodioJost2007, and the yellow fill of one row carries no meaning. The two numbered positions without a name in the BuschVanRullen2010 sheet are dropped, and the authors after them move up.
+13 (answered on 14 November 2026). The 23 tabs of source F are complete, and the expectation of 25 was wrong.
 14. The summary numbers of source F are visible to programme administrators only and are never published.
 15. The alpha-asymmetry subproject is active and is the related project `asymmetry` on the website, so its 6 candidate papers link to that page.
 16. The disputed publication links stay as open conflicts, which the programme lead resolves in the portal before any correction of the website is proposed.
