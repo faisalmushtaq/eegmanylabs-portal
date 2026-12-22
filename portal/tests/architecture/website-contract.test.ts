@@ -1,7 +1,7 @@
 // The column contract of the public website's data files (docs/INTEGRATIONS.md, section 6): the
 // generator, given the committed files and records that state exactly what the files say,
 // writes every file back byte for byte, line endings included. The files are public and part of
-// this repository, which the test reads and never changes.
+// the website's own repository, a checkout of which the test reads and never changes.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
@@ -15,12 +15,15 @@ import {
   WEBSITE_STAGES,
 } from "@eegml/shared";
 import { describe, expect, it } from "vitest";
-import { PORTAL_ROOT } from "./support";
+import { holdsWebsite, websiteRoot } from "../../scripts/paths.mjs";
 
-const REPOSITORY_ROOT = path.resolve(PORTAL_ROOT, "..");
+const WEBSITE_ROOT = websiteRoot();
+if (!holdsWebsite(WEBSITE_ROOT)) {
+  throw new Error(`There is no checkout of the public website in ${WEBSITE_ROOT}. Run "npm run website:setup".`);
+}
 
 function committed(key: "replications" | "publications" | "people" | "members"): string {
-  return readFileSync(path.join(REPOSITORY_ROOT, WEBSITE_FILES[key].path), "utf8");
+  return readFileSync(path.join(WEBSITE_ROOT, WEBSITE_FILES[key].path), "utf8");
 }
 
 const base = {
@@ -116,7 +119,7 @@ describe("the website's data files", () => {
 describe("the stages of a replication", () => {
   // The filter chips of the replications page name the stages as `StageNumber_StageName`.
   const chips = [
-    ...readFileSync(path.join(REPOSITORY_ROOT, "theme", "templates", "page.jinja2"), "utf8").matchAll(
+    ...readFileSync(path.join(WEBSITE_ROOT, "theme", "templates", "page.jinja2"), "utf8").matchAll(
       /data-filter-key="stage" data-filter-value="([^"]+)"/g,
     ),
   ]

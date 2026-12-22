@@ -49,7 +49,7 @@ const columnOverrideSchema = z.strictObject({
   /** The position of the column in the sheet, from 1. Required for a column without a header, and checked where given. */
   position: z.number().int().min(1).max(500).optional(),
   /** The field that the column holds. */
-  field: z.enum(["orderInPublication", "orcid"]),
+  field: z.enum(["orderInPublication", "agreement", "orcid"]),
 });
 export type ColumnOverride = z.output<typeof columnOverrideSchema>;
 

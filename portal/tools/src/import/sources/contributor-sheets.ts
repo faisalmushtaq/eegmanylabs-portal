@@ -15,6 +15,12 @@
 // | A word in the order column                | A vocabulary term of an order rule, and a question in the queue |
 // | The corresponding-author flag, the conflict-of-interest statement and every unmapped cell | The source record only: the model has no field for them |
 //
+// For the five sheets that the programme lead was asked about, the answers to questions 11 and 12
+// say what the sheet does not: that it is a sign-up table, what an unclear column holds, that a
+// numbered position without a name is dropped, and that a highlight means nothing. A value that a
+// decision supplies is stored with the decision beside it. A sheet without a decision is read as
+// it stands, and what is unclear in it waits in the queue.
+//
 // A contributor row creates no person and grants no role, no membership and no access. It is
 // linked to a person who exists already, by a valid ORCID iD, by an address that is exactly
 // one address, or by a name with its affiliation where both equal those of exactly one person.
@@ -23,11 +29,15 @@
 // strings that may name one institution.
 import {
   COLLECTIONS,
+  CONTRIBUTOR_CELLS_DECISION,
+  CONTRIBUTOR_SHEETS_DECISION,
+  type ContributorSheetDecision,
   CREDIT_ROLE_TERM_KIND,
   CREDIT_ROLES,
   type CreditRoleKey,
   contributorId,
   contributorNameHash,
+  contributorSheetDecision,
   contributorSheetSourceKey,
   contributorTableId,
   type EntityRef,
@@ -51,6 +61,7 @@ import {
   contentKindOf,
   type HeaderCell,
   holdsNonAscii,
+  isYellowFill,
   mapColumns,
   nearDuplicateAffiliations,
   normaliseHeader,
@@ -100,6 +111,17 @@ interface RegisteredSheet {
   readonly tableId: string;
   readonly registration: PrivateContributorSheet;
 }
+
+/** The contents that a column may have for an override to give it a field. */
+const CONTENT_OF_FIELD: Readonly<Record<ColumnOverride["field"], readonly ContentKind[]>> = {
+  orderInPublication: ["integers", "order"],
+  agreement: ["booleans"],
+  orcid: ["orcid"],
+};
+
+/** Whether a row holds the number of one position and nothing else, by the key that `readSheet` gives such a row. */
+const isReservedPosition = (row: RecordedRow, position: number): boolean =>
+  row.rowClass === "placeholder" && row.rowKey.startsWith(`slot__${position}__`);
 
 const contributor = (id: string): EntityRef => ({ entityType: "contributor", entityId: id });
 const person = (id: string): EntityRef => ({ entityType: "person", entityId: id });
@@ -286,6 +308,10 @@ class SheetPlan {
   readonly #rows: readonly RecordedRow[];
   readonly #header: RecordedRow | undefined;
   readonly #source: string;
+  /** What the programme decided about the sheet, or null. */
+  readonly #decision: ContributorSheetDecision | null;
+  /** The numbered positions that name nobody and that the programme decided to drop. */
+  #dropped: readonly number[] = [];
   /** Every affiliation string of the sheet, with the first row that holds it. */
   readonly #affiliations = new Map<string, RecordedRow>();
 
@@ -295,6 +321,7 @@ class SheetPlan {
     this.#rows = context.rows.get(TAB_KEY) ?? [];
     this.#header = this.#rows.find((row) => row.rowClass === "header");
     this.#source = `${sheet.sourceKey}/${TAB_KEY}`;
+    this.#decision = contributorSheetDecision(sheet.registration.replicationId);
   }
 
   #value(row: RecordedRow, label: string | undefined): RawScalar {
@@ -442,9 +469,22 @@ class SheetPlan {
   }
 
   /**
-   * Applies the column overrides of the registration. An override is a decision of a
-   * maintainer, and it is checked against the content of its column on every run: where the
-   * content no longer fits, the override is not applied and an item says so.
+   * The columns that a person has decided about: those of the registration, and those of the
+   * programme's answer to question 12. The registration is the later word on a field that both
+   * name. A decided column is left out once its field has a header of its own, because the sheet
+   * then says what the decision said for it.
+   */
+  #overrides(columns: ColumnMap): ColumnOverride[] {
+    const registered = this.#sheet.registration.columnOverrides ?? [];
+    const decided = (this.#decision?.columns ?? []).filter(
+      ({ field }) => !columns.fields.has(field) && !registered.some((override) => override.field === field),
+    );
+    return [...registered, ...decided];
+  }
+
+  /**
+   * Applies the column overrides. An override is checked against the content of its column on
+   * every run: where the content no longer fits, the override is not applied and an item says so.
    */
   #withOverrides(columns: ColumnMap, data: readonly RecordedRow[]): ColumnMap {
     const { items } = this.#context;
@@ -453,10 +493,10 @@ class SheetPlan {
     let unknown = [...columns.unknown];
     let blank = [...columns.blank];
     const labels = header?.labels ?? [];
-    for (const override of this.#sheet.registration.columnOverrides ?? []) {
+    for (const override of this.#overrides(columns)) {
       const label = this.#overriddenColumn(override, unknown, blank, labels);
       const kind = label === null ? "empty" : contentKindOf(data.map((row) => this.#value(row, label)));
-      const fits = override.field === "orcid" ? kind === "orcid" : kind === "integers" || kind === "order";
+      const fits = CONTENT_OF_FIELD[override.field].includes(kind);
       if (label !== null && fits && !fields.has(override.field)) {
         fields.set(override.field, label);
         unknown = unknown.filter((entry) => entry.label !== label);
@@ -571,6 +611,27 @@ class SheetPlan {
     }
   }
 
+  /**
+   * The positions that the answer to question 12 drops: those of the decision that no row holds,
+   * except a row of which the number is all that is there. A position at which somebody has been
+   * entered since is that person's.
+   */
+  #droppedPositions(columns: ColumnMap): number[] {
+    const label = columns.fields.get("orderInPublication");
+    const decided = this.#decision?.droppedPositions ?? [];
+    if (label === undefined || decided.length === 0) return [];
+    const held = new Set(
+      this.#rows
+        .filter((row) => row.cellLevel !== true && (row.rowClass === "data" || row.rowClass === "placeholder"))
+        .filter((row) => !decided.some((position) => isReservedPosition(row, position)))
+        .flatMap((row) => {
+          const order = readOrder(this.#value(row, label));
+          return order.kind === "number" ? [order.order] : [];
+        }),
+    );
+    return decided.filter((position) => !held.has(position));
+  }
+
   /** The vocabulary terms of the CRediT roles, with the header of each column and its note. */
   #roleTerms(columns: ColumnMap): void {
     const header = this.#header;
@@ -672,6 +733,9 @@ class SheetPlan {
         }),
       );
     }
+
+    // The authors after a dropped position move up. The decision and the number of the sheet stay beside the order.
+    const movedBy = order.kind === "number" ? this.#dropped.filter((position) => position < order.order).length : 0;
 
     // The roles: the verbatim value of each cell. A blank is unknown and never false.
     const creditRoles: Partial<Record<CreditRoleKey, string | number | boolean>> = {};
@@ -787,10 +851,12 @@ class SheetPlan {
     }
     const personId = resolution.status === "existing" ? resolution.personId : null;
 
-    // The whole row in a fill that the template does not use is a highlight, whose meaning a person knows.
+    // The whole row in a fill that the template does not use is a highlight, whose meaning a person knows. The
+    // programme may have decided that it means nothing.
     const fills = row.cells.map((cell) => (cell !== null && typeof cell === "object" ? cell.fill : undefined));
     const [fill] = fills;
-    if (typeof fill === "string" && fills.every((entry) => entry === fill)) {
+    const settled = typeof fill === "string" && this.#decision?.yellowMeansNothing === true && isYellowFill(fill);
+    if (typeof fill === "string" && !settled && fills.every((entry) => entry === fill)) {
       this.#builder.item(
         items.formattingSignal({ ...subject, field: "rowHighlight", claims: [this.#claim(row, fill)] }),
       );
@@ -810,7 +876,11 @@ class SheetPlan {
         firstNameSource: fits(this.#text(row, columns.fields.get("firstName"))),
         middleNameSource: fits(this.#text(row, columns.fields.get("middleName"))),
         surnameSource: fits(this.#text(row, columns.fields.get("surname"))),
-        orderInPublication: order.kind === "number" ? order.order : undefined,
+        orderInPublication: order.kind === "number" ? order.order - movedBy : undefined,
+        orderDecision:
+          order.kind === "number" && movedBy > 0
+            ? { orderSource: order.order, decision: CONTRIBUTOR_CELLS_DECISION }
+            : undefined,
         affiliationSource: slots["1"],
         affiliationSlotsSource: Object.keys(slots).length === 0 ? undefined : slots,
         orcid: fits(orcidText),
@@ -820,7 +890,7 @@ class SheetPlan {
         sourceRecordId: row.recordId,
       },
       // A link that a reviewer has made is a decision. The revision of the row says nothing about the contributor.
-      silent: ["personId", "sourceRecordId"],
+      silent: ["personId", "sourceRecordId", "orderDecision"],
       sourceRecordIds: [row.recordId],
     });
 
@@ -884,11 +954,13 @@ class SheetPlan {
       }
     }
     // Whether the sheet is a sign-up table or a final list, whether it is published and which manuscript it
-    // belongs to is never read from its completeness. The membership workbook or a maintainer says so.
+    // belongs to is never read from its completeness. The membership workbook, a maintainer or a decision of the
+    // programme says so.
     const path = COLLECTIONS.contributorTables.docPath(tableId);
     const stored = (await readDocuments(db, [path])).get(path)?.data ?? {};
+    const signupKnown = typeof stored.isOnlySignupTable === "boolean" || this.#decision !== null;
     const open = [
-      ...(typeof stored.isOnlySignupTable === "boolean" ? [] : ["isOnlySignupTable"]),
+      ...(signupKnown ? [] : ["isOnlySignupTable"]),
       ...(typeof stored.isPublished === "boolean" ? [] : ["isPublished"]),
       "manuscriptId",
     ];
@@ -1052,7 +1124,13 @@ class SheetPlan {
     const columns = this.#withOverrides(mapColumns(this.#headers()), named);
     this.#columnItems(columns, named);
     this.#roleTerms(columns);
+    this.#dropped = this.#droppedPositions(columns);
 
+    // The decision stands beside the value that it supplies, and not beside another one that the table holds.
+    const signup = this.#decision?.isOnlySignupTable;
+    const tablePath = COLLECTIONS.contributorTables.docPath(tableId);
+    const held = (await readDocuments(this.#context.db, [tablePath])).get(tablePath)?.data.isOnlySignupTable;
+    const supplied = signup !== undefined && (held === undefined || held === signup);
     this.#builder.document({
       collection: "contributorTables",
       ids: [tableId],
@@ -1061,8 +1139,12 @@ class SheetPlan {
         sourceKey,
         scopeKeys: unitScopeKeys(registration.replicationId, null),
       },
-      owned: { sourceRecordId: header.recordId },
-      silent: ["sourceRecordId"],
+      owned: {
+        sourceRecordId: header.recordId,
+        isOnlySignupTable: signup,
+        signupDecision: supplied ? CONTRIBUTOR_SHEETS_DECISION : undefined,
+      },
+      silent: ["sourceRecordId", "signupDecision"],
       sourceRecordIds: [header.recordId],
     });
 
@@ -1098,6 +1180,8 @@ class SheetPlan {
     }
     for (const row of this.#rows.filter((candidate) => candidate.cellLevel !== true)) {
       if (row.rowClass !== "placeholder" && row.rowClass !== "annotation") continue;
+      // A dropped position is settled by the decision. Its row stays in the source records.
+      if (this.#dropped.some((position) => isReservedPosition(row, position))) continue;
       // A reserved position and a tick on a row without a name are kept, and a person says what they mean.
       this.#builder.item(
         items.annotationReview({

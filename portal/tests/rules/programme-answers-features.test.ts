@@ -273,3 +273,56 @@ describe("the basis on which an import confirmed a lead", () => {
     });
   });
 });
+
+describe("the decision behind a value of a contributor sheet", () => {
+  it("is written by trusted code alone", async () => {
+    const decision = {
+      decidedBy: "programmeLead",
+      decidedOn: "2026-11-14",
+      reference: "docs/MIGRATION_PLAN.md, section 11, question 12",
+    };
+    const table = { replicationId: OWN_REPLICATION, sourceKey: "F", isOnlySignupTable: true };
+    const row = {
+      firstNameSource: "Example",
+      surnameSource: "Contributor",
+      orderInPublication: 12,
+      creditRoles: {},
+      reviewStatus: "needsReview",
+      replicationId: OWN_REPLICATION,
+      manuscriptId: null,
+      contributorTableId: "table-1",
+      personId: null,
+    };
+    const scoped = { scopeKeys: [`replication:${OWN_REPLICATION}`] };
+    await expectOutcomes({
+      "the programme administrator creates a table without a decision": [
+        "allowed",
+        createAt("admin", "contributorTables/SyntheticTable000001", { ...table, ...scoped }),
+      ],
+      "the programme administrator states a decision on a new table": [
+        "denied",
+        createAt("admin", "contributorTables/SyntheticTable000002", { ...table, ...scoped, signupDecision: decision }),
+      ],
+      "the programme administrator adds a decision to a stored table": [
+        "denied",
+        update("admin", storedPath("contributorTables"), { signupDecision: decision }),
+      ],
+      "the programme administrator creates a row without a decision": [
+        "allowed",
+        createAt("admin", "contributors/SyntheticRow00000001", { ...row, ...scoped }),
+      ],
+      "the programme administrator states a decision on a new row": [
+        "denied",
+        createAt("admin", "contributors/SyntheticRow00000002", {
+          ...row,
+          ...scoped,
+          orderDecision: { orderSource: 14, decision },
+        }),
+      ],
+      "the programme administrator adds a decision to a stored row": [
+        "denied",
+        update("admin", storedPath("contributors"), { orderDecision: { orderSource: 14, decision } }),
+      ],
+    });
+  });
+});

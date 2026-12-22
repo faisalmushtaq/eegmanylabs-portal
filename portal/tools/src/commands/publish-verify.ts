@@ -44,6 +44,7 @@ import {
   systemWriteContext,
 } from "@eegml/shared";
 import { type Firestore, Timestamp } from "firebase-admin/firestore";
+import { websiteRoot } from "../../../scripts/paths.mjs";
 import { connectToEmulators, connectToProject } from "../admin";
 import type { Command } from "../command";
 import { requireImportTarget, requireRunningEmulators, ToolRefusal } from "../environment";
@@ -287,7 +288,7 @@ export const publishVerifyCommand: Command = {
   async run(args) {
     let batchId: string | undefined;
     const portalRoot = path.resolve(import.meta.dirname, "..", "..", "..");
-    let siteRoot = path.resolve(portalRoot, "..");
+    let siteRoot = websiteRoot();
     let buildCommand = process.env.SITE_BUILD_COMMAND?.trim() || defaultBuildCommand(portalRoot);
     let keep = false;
     let production = false;

@@ -1,6 +1,6 @@
-// The answers that the programme lead gave on 13 November 2026 to the questions of
+// The answers that the programme lead gave on 13 and 14 November 2026 to the questions of
 // docs/DECISIONS.md ("Answers given on 13 November 2026") and of docs/MIGRATION_PLAN.md,
-// section 11. They are decisions of the programme, not source values: code that applies one
+// section 11. Those of 14 November are the answers to questions 11, 12 and 13. They are decisions of the programme, not source values: code that applies one
 // stores the decision beside what it writes, as `ProgrammeDecision`, so that nobody mistakes a
 // decided value for something a source said.
 //
@@ -11,6 +11,7 @@
 // | 4 and 5               | A disputed lead stays for review; a lead on whom every lead-naming source agrees is confirmed |
 // | 7 and 14              | The outcome labels of source E and the summary figures of source F are sealed |
 // | 10                    | Contributor lists are read by the team of their replication                   |
+// | 11 and 12             | What the five contributor sheets are, and what their unclear columns, positions and highlight mean |
 // | 15                    | The alpha-asymmetry subproject is active and is the related project `asymmetry` |
 // | 20                    | Gender and ethnicity are held only with explicit consent                      |
 // | 20 and 21             | Raw source material is kept until the migration is verified; three years after, the outreach records of people who never joined are deleted and nothing else is |
@@ -21,13 +22,17 @@
 // Of the decisions needed of docs/DECISIONS.md, decision 7 is recorded here as well: no
 // notification email is sent for now, and notifications and digests stay in the portal.
 //
-// Questions 11, 12 and 13 were answered with "I'll check" or "don't know". They change nothing,
-// and the interim rules of the migration plan stay in force for them.
+// Question 13 needs no record here: the 23 tabs of source F are complete, which is the set of tabs
+// that its importer has always required.
 import { isoDateSchema } from "./schemas/base";
 import { z } from "./zod";
 
 /** The day of the answers. */
 export const PROGRAMME_ANSWERS_DATE = "2026-11-13";
+
+/** The day of the answers to the questions that were first answered with "I'll check" (11, 12 and 13). */
+export const LATER_ANSWERS_DATE = "2026-11-14";
+const LATER_ANSWERS: readonly number[] = [11, 12, 13];
 
 /** Who took the decisions: the programme lead, acting for the programme. */
 export const PROGRAMME_DECIDER = "programmeLead";
@@ -48,7 +53,7 @@ export type ProgrammeDecision = z.output<typeof programmeDecisionSchema>;
 export function migrationAnswer(question: number): ProgrammeDecision {
   return {
     decidedBy: PROGRAMME_DECIDER,
-    decidedOn: PROGRAMME_ANSWERS_DATE,
+    decidedOn: LATER_ANSWERS.includes(question) ? LATER_ANSWERS_DATE : PROGRAMME_ANSWERS_DATE,
     reference: `docs/MIGRATION_PLAN.md, section 11, question ${question}`,
   };
 }
@@ -142,13 +147,74 @@ export const RELATED_PROJECT_DECISIONS: Readonly<
   AlphaAsymmetry_RSSubproject: { programmeKey: "asymmetry", websiteSlug: "asymmetry", active: true },
 };
 
+/** A column of a contributor sheet whose header does not say what it holds, and the field that it is by question 12. */
+export interface DecidedSheetColumn {
+  /** The header exactly as the sheet writes it. Empty for a column without a header. */
+  readonly header: string;
+  /** The position of the column, from 1. Stated for a column without a header. */
+  readonly position?: number;
+  readonly field: "orderInPublication" | "agreement" | "orcid";
+}
+
+export interface ContributorSheetDecision {
+  /** Question 11: the sheet is a sign-up table, so its list can still change. */
+  readonly isOnlySignupTable: boolean;
+  /** Question 12: the columns whose header does not say what they hold. */
+  readonly columns?: readonly DecidedSheetColumn[];
+  /** Question 12: numbered positions that name nobody. They are dropped, and the authors after them move up. */
+  readonly droppedPositions?: readonly number[];
+  /** Question 12: a row filled in yellow means nothing. */
+  readonly yellowMeansNothing?: boolean;
+}
+
+/**
+ * Questions 11 and 12: the five contributor sheets, by the replication whose manuscript each
+ * belongs to. The mapping of the sheets to these replications is confirmed. Whether further sheets
+ * exist is not known, and a sheet of another replication has no decision here.
+ */
+export const CONTRIBUTOR_SHEET_DECISIONS: Readonly<Record<string, ContributorSheetDecision>> = {
+  AmodioJost2007: { isOnlySignupTable: true },
+  AmodioMaster2008: {
+    isOnlySignupTable: true,
+    columns: [
+      { header: "", position: 1, field: "orderInPublication" },
+      { header: "", position: 25, field: "agreement" },
+    ],
+    yellowMeansNothing: true,
+  },
+  Boksem2006: { isOnlySignupTable: true },
+  BuschVanRullen2010: {
+    isOnlySignupTable: true,
+    columns: [{ header: "Funding 2", field: "orcid" }],
+    droppedPositions: [12, 13],
+  },
+  DelCul2007: { isOnlySignupTable: true },
+};
+
+/** What the programme decided about the contributor sheet of a replication, or null where it decided nothing. */
+export function contributorSheetDecision(replicationId: string): ContributorSheetDecision | null {
+  return Object.hasOwn(CONTRIBUTOR_SHEET_DECISIONS, replicationId)
+    ? (CONTRIBUTOR_SHEET_DECISIONS[replicationId] ?? null)
+    : null;
+}
+
+/** Question 11: which replication each contributor sheet belongs to, and that all five are sign-up tables. */
+export const CONTRIBUTOR_SHEETS_DECISION = migrationAnswer(11);
+/** Question 12: what the unclear columns, positions and highlight of the contributor sheets mean. */
+export const CONTRIBUTOR_CELLS_DECISION = migrationAnswer(12);
+
 /**
  * The study identifiers that the decisions above name. They are the programme's own public
  * identifiers (D-013), which the synthetic import fixtures reuse, so a check that looks for
  * fixtures in a production build leaves these out.
  */
 export const DECIDED_STUDY_IDENTIFIERS: readonly string[] = [
-  ...new Set([...Object.keys(STUDY_STATUS_DECISIONS), ...SHARED_DATASET_GROUPS.flat(), ...COMBINED_AMODIO_STUDIES]),
+  ...new Set([
+    ...Object.keys(STUDY_STATUS_DECISIONS),
+    ...SHARED_DATASET_GROUPS.flat(),
+    ...COMBINED_AMODIO_STUDIES,
+    ...Object.keys(CONTRIBUTOR_SHEET_DECISIONS),
+  ]),
 ];
 
 /**

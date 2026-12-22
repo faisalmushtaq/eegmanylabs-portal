@@ -1821,7 +1821,12 @@ const DEFINITIONS = {
     schema: outputs.contributorTableDocSchema,
     id: auto,
     read: read(["SCOPED"], ["scopeKeys"]),
-    write: client([grant(LEADS, WRITE, { capability: "replications.manage" })], ["replicationId", "scopeKeys"]),
+    write: client(
+      [grant(LEADS, WRITE, { capability: "replications.manage" })],
+      ["replicationId", "scopeKeys"],
+      // An import states the decision that supplied a value.
+      ["signupDecision"],
+    ),
     dataClass: "member",
     flags: { importable: true },
     enforcement: ENFORCED,
@@ -1842,6 +1847,7 @@ const DEFINITIONS = {
         }),
       ],
       ["replicationId", "scopeKeys"],
+      ["orderDecision"],
     ),
     dataClass: "member",
     flags: { importable: true },

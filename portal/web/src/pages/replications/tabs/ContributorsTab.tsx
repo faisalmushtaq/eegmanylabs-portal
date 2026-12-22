@@ -75,7 +75,17 @@ export function ContributorsTab({
             const roles = creditRolesOf(contributor);
             return (
               <TableRow key={contributor.id} className="align-top">
-                <TableCell className="tabular-nums">{contributor.orderInPublication ?? <Unknown />}</TableCell>
+                <TableCell className="tabular-nums">
+                  {contributor.orderInPublication ?? <Unknown />}
+                  {contributor.orderDecision === undefined ? null : (
+                    <span
+                      className="block text-fg-secondary text-sm"
+                      title={`Positions without a name were dropped (${contributor.orderDecision.decision.reference})`}
+                    >
+                      {contributor.orderDecision.orderSource} in the sheet
+                    </span>
+                  )}
+                </TableCell>
                 <TableCell>
                   {contributor.personId === null ? (
                     name

@@ -94,10 +94,36 @@ describe("the public repository", () => {
     expect(found).toEqual([]);
   });
 
+  it("ignores every place where private material and local files are kept", () => {
+    // The rules stand in the .gitignore at the root of the repository. Without that file an ordinary `git add`
+    // would publish the exports, the hash key and the addresses that an operator keeps in portal/.private/.
+    const kept = [
+      ".private/sources.json",
+      ".private/exports/g.xlsx",
+      ".private/hash-key.txt",
+      "an-export.xlsx",
+      "sources.json",
+      "web/.env.staging.local",
+      "web/.env.production.local",
+      "functions/.env.an-invented-project",
+      "functions/.secret.local",
+      "node_modules/a-package/index.js",
+      "web/out/index.html",
+      "functions/out/index.js",
+      ".run/9100/firestore-debug.log",
+      ".firebase/hosting.cache",
+      "firebase.run-9100.json",
+    ];
+    const ignored = execFileSync("git", ["check-ignore", "--no-index", "--stdin"], {
+      cwd: PORTAL_ROOT,
+      input: kept.join("\n"),
+      encoding: "utf8",
+    });
+    expect(ignored.split("\n").filter(Boolean)).toEqual(kept);
+  });
+
   it("has no source file that git ignores", () => {
-    // The repository's .gitignore is a Python template that ignores directory names such as
-    // lib/, build/, dist/ and env/ anywhere in the tree. A source file in such a directory
-    // would silently never be committed.
+    // A source file that an ignore rule matches would silently never be committed.
     const paths = allSourcePaths();
     let ignored = "";
     try {

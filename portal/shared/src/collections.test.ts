@@ -537,7 +537,9 @@ describe("the access rules of an entry", () => {
   });
 
   it("keep every field whose elements no rule can check for trusted code", () => {
-    const reserved = (key: "replications" | "laboratoryMembers" | "replicationMemberships") => {
+    const reserved = (
+      key: "replications" | "laboratoryMembers" | "replicationMemberships" | "contributorTables" | "contributors",
+    ) => {
       const { write } = COLLECTIONS[key];
       return write.mode === "client" ? write.functionOnlyFields : [];
     };
@@ -545,6 +547,9 @@ describe("the access rules of an entry", () => {
     expect(reserved("laboratoryMembers")).toEqual(["earlierPeriods"]);
     // The basis on which an import confirmed a lead is a map that names its sources.
     expect(reserved("replicationMemberships")).toEqual(["earlierPeriods", "confirmationBasis"]);
+    // The decision of the programme behind a value that an import wrote is a map as well.
+    expect(reserved("contributorTables")).toEqual(["signupDecision"]);
+    expect(reserved("contributors")).toEqual(["orderDecision"]);
   });
 
   it("let nobody but the person concerned acknowledge a protocol version", () => {

@@ -1,0 +1,41 @@
+# This repository is public. Private programme data must never be committed anywhere in it:
+# source exports, the private import configuration, saved emulator state and environment files.
+portal/.private/
+*.xlsx
+*.xls
+sources.json
+!portal/tools/sources.example.json
+emulator-data/
+.env
+.env.*
+!.env.example
+portal/functions/.secret.local
+*service-account*.json
+
+# Installed packages
+node_modules/
+
+# Build outputs: the web application and the bundled functions
+portal/web/out/
+portal/functions/out/
+portal/**/out/
+*.tsbuildinfo
+
+# Files of one local run: the generated Firebase configuration, emulator logs and data, and
+# test output. Keyed by PORTAL_PORT_BASE.
+portal/.run/
+portal/firebase.run-*.json
+portal/.firebase/
+portal/.emulator/
+*-debug.log
+portal/**/test-results/
+portal/**/playwright-report/
+portal/blob-report/
+portal/.vitest/
+
+# The virtual environment and the cache of the public site's build
+.venv/
+venv/
+__pycache__/
+
+.DS_Store

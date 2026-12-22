@@ -213,7 +213,7 @@ The wrapper also works around one defect. When an outbound proxy is configured t
 
 Generated files are kept out of git: `node_modules/`, `web/out/`, `functions/out/`, `.run/` and `firebase.run-*.json`. The directory `portal/.private/` is ignored as well and is the place for local source exports and private configuration.
 
-The repository's `.gitignore` began as a Python template and ignores directories named `lib`, `build`, `dist`, `env`, `venv`, `var`, `parts`, `eggs`, `downloads`, `wheels`, `target` and `instance` anywhere in the tree. Do not give a source directory one of those names. An architecture test fails if git would ignore any source file.
+The ignore rules stand in the `.gitignore` at the root of the repository, with a safety net for the import tools in `tools/.gitignore`. An architecture test fails if git would ignore any source file, or would accept a file from one of the places where private material and local files are kept.
 
 ## Where things are added
 

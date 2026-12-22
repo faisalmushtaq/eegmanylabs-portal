@@ -216,6 +216,17 @@ export function readOrder(value: RawScalar): OrderReading {
   return rule === undefined ? { kind: "unread" } : { kind: "rule", rule };
 }
 
+/**
+ * Whether the fill of a cell is a yellow, as six or eight hexadecimal digits: red and green are
+ * high and close to each other, and blue is clearly lower.
+ */
+export function isYellowFill(fill: string): boolean {
+  const digits = /^(?:[0-9A-F]{2})?([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})$/i.exec(fill);
+  if (digits === null) return false;
+  const [red = 0, green = 0, blue = 0] = digits.slice(1).map((part) => Number.parseInt(part, 16));
+  return red >= 0xe0 && green >= 0xd0 && Math.abs(red - green) <= 0x20 && Math.min(red, green) - blue >= 0x20;
+}
+
 /** The shape of an ORCID iD, bare or as an address on `orcid.org`, whatever its check digit says. */
 export const ORCID_SHAPE = /^(?:https?:\/\/orcid\.org\/)?\d{4}-\d{4}-\d{4}-\d{3}[\dXx]$/;
 

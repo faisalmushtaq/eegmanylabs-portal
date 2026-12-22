@@ -30,7 +30,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { writeFirebaseConfig } from "./firebase-config.mjs";
-import { DEMO_PROJECT_ID, PORTAL_ROOT, runDirectory, runTemporaryDirectory } from "./paths.mjs";
+import { DEMO_PROJECT_ID, PORTAL_ROOT, runDirectory, runTemporaryDirectory, websiteRoot } from "./paths.mjs";
 import { emulatorEnvironment, LOCAL_HOST, nearestPortBases, portsFor, resolvePortBase } from "./ports.mjs";
 import { runToCompletion } from "./process-group.mjs";
 
@@ -180,8 +180,8 @@ async function runFirebase(firebaseCommand, only, web, extra) {
         PORTAL_PORT_BASE: String(base),
         TMPDIR: temporary,
         // The fake of the website repository starts from the committed data files of the public
-        // site, which it reads and never changes (docs/INTEGRATIONS.md, section 6).
-        EEGML_WEBSITE_ROOT: path.resolve(PORTAL_ROOT, ".."),
+        // site, a checkout of which `npm run website:setup` provides, and which it reads and never changes (docs/INTEGRATIONS.md, section 6).
+        EEGML_WEBSITE_ROOT: websiteRoot(),
         FUNCTIONS_DISCOVERY_TIMEOUT: process.env.FUNCTIONS_DISCOVERY_TIMEOUT ?? "60",
       },
     },

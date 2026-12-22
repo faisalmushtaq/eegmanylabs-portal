@@ -6,6 +6,7 @@ import {
   contentKindOf,
   FIELD_HEADERS,
   holdsNonAscii,
+  isYellowFill,
   mapColumns,
   nearDuplicateAffiliations,
   normaliseHeader,
@@ -116,6 +117,16 @@ describe("the classes of a row", () => {
     expect(classifyRow(null, null, [false, true, false])).toBe("strayTick");
     expect(classifyRow(null, "", unticked)).toBe("filler");
     expect(classifyRow(null, null, [null, "", "  "])).toBe("blank");
+  });
+});
+
+describe("the reading of a fill as yellow", () => {
+  it("recognises strong and pale yellows with and without an opacity, and no other colour", () => {
+    for (const fill of ["FFFF00", "FFFFFF00", "fff2cc", "FFFFF2CC", "FFE599"]) expect(isYellowFill(fill)).toBe(true);
+    // White, the two template colours, a green, a red, a blue, an orange, and a theme colour that is no number.
+    for (const fill of ["FFFFFF", "FCE5CD", "C1E3D7", "00FF00", "FF0000", "99CCFF", "FF9900", "theme:4", ""]) {
+      expect(isYellowFill(fill)).toBe(false);
+    }
   });
 });
 

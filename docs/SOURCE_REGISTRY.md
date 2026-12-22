@@ -295,7 +295,7 @@ The two headers are `Question about the specific paper` and `Choices`. Column A 
 
 ### 3.6 Source F: recruitment and contact workbook
 
-The workbook has 23 tabs, where the brief expected 25: two summary tabs with one row per study and 21 outreach tabs with one row per contacted or candidate person. Six tabs are visible and 17 are hidden. Nothing in the summary tabs is computed from the outreach tabs. Tab colour, fill colour and strike-through carry meaning, and merged cells occur in `Miltner1999` only.
+The workbook has 23 tabs, which the programme lead confirmed as complete (the brief had expected 25): two summary tabs with one row per study and 21 outreach tabs with one row per contacted or candidate person. Six tabs are visible and 17 are hidden. Nothing in the summary tabs is computed from the outreach tabs. Tab colour, fill colour and strike-through carry meaning, and merged cells occur in `Miltner1999` only.
 
 | # | Tab (verbatim) | Visibility | Kind | Header row | Data rows | Study |
 |---|---|---|---|---|---|---|
@@ -406,10 +406,10 @@ The two large files hold 37 and 14 contributors. Their filler rows contain nothi
 | Email | `Email address` | 71 cells over the five files, 59 distinct addresses. Restricted. |
 | Affiliation | `Primary affiliation`, `Secondary affiliation`, or `Affiliation 1`, `Affiliation 2`, `Affiliation 3` | Free text. 136 cells, 65 distinct strings. |
 | Funding statement | `Funding` | Free text, 15 cells. Restricted. |
-| ORCID | `ORCID iD` | 27 cells, 26 distinct. In BuschVanRullen2010 the 6 identifiers sit under the header `Funding 2` and stay unmapped until a column override is stored, so 21 of the 27 reach a contributor on the first import. |
+| ORCID | `ORCID iD` | 27 cells, 26 distinct. In BuschVanRullen2010 the 6 identifiers sit under the header `Funding 2` and are read as ORCID iDs by the programme lead's answer to question 12 of `docs/MIGRATION_PLAN.md` section 11. |
 | Corresponding author | `Corresponding author?` | Boolean |
 | Conflict of interest | `Conflict of interest` | Three files. One statement only: `no competing interest`. |
-| Unmapped | blank header | AmodioMaster2008, last column: a boolean that is `FALSE` on all rows, of unknown meaning |
+| Unmapped | blank header | AmodioMaster2008, last column: a boolean that is `FALSE` on all rows. By the programme lead's answer to question 12 it is the agreement with the current version of the manuscript. |
 
 The 14 role headers are character-identical in all five files: `Conceptualization`, `Data curation`, `Formal analysis`, `Funding acquisition`, `Investigation`, `Methodology`, `Project administration`, `Resources`, `Software`, `Supervision`, `Validation`, `Visualization`, `Writing - original draft` and `Writing - review & editing`. Each carries a cell note with the role definition, and the 14 notes are identical across the files. Every role cell of every contributor row is a stored boolean.
 

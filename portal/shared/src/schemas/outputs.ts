@@ -1,6 +1,7 @@
 // Scientific outputs and governance (docs/DATA_MODEL.md, section 11): manuscripts,
 // contributors, the decision log, the risk register, the incident registry, meetings, progress
 // reports and links to external documents.
+import { programmeDecisionSchema } from "../programme-answers";
 import { timestampSchema } from "../timestamp";
 import { z } from "../zod";
 import {
@@ -143,6 +144,11 @@ export const contributorTableDocSchema = documentBaseSchema.extend({
   replicationId: idSchema.nullable(),
   sourceKey: keySchema,
   isOnlySignupTable: z.boolean().exactOptional(),
+  /**
+   * The decision of the programme that supplied `isOnlySignupTable` at import, where one did
+   * (question 11). No source says it. It stays as the record of that import.
+   */
+  signupDecision: programmeDecisionSchema.exactOptional(),
   isPublished: z.boolean().exactOptional(),
   publicationUrl: urlSchema.exactOptional(),
   pdfUrl: urlSchema.exactOptional(),
@@ -190,6 +196,14 @@ export const contributorDocSchema = documentBaseSchema.extend({
   middleNameSource: verbatimSchema.exactOptional(),
   surnameSource: verbatimSchema.exactOptional(),
   orderInPublication: z.number().int().min(0).max(100_000).exactOptional(),
+  /**
+   * Why an import wrote another order than the sheet states: positions before the row name nobody,
+   * and the programme decided to drop them (question 12). `orderSource` is the number in the sheet.
+   * It stays as the record of that import.
+   */
+  orderDecision: z
+    .strictObject({ orderSource: z.number().int().min(0).max(100_000), decision: programmeDecisionSchema })
+    .exactOptional(),
   /** The first affiliation cell of the row. A reader that shows one affiliation shows this one. */
   affiliationSource: verbatimSchema.exactOptional(),
   /**

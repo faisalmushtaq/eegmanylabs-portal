@@ -816,6 +816,183 @@ describe("contributors of several sheets", () => {
   });
 });
 
+describe("a contributor sheet that the programme lead has answered for", () => {
+  /** The importer of a synthetic sheet that is registered for one of the five studies of the answers. */
+  function answered(name: SheetName, replicationId: string): ImporterDefinition {
+    const config = configWith();
+    const registration = config.contributorSheets?.[name];
+    if (registration === undefined) throw new Error(`No synthetic sheet is registered as ${name}.`);
+    const bound = importer.select?.({
+      selector: name,
+      config: { ...config, contributorSheets: { [name]: { ...registration, replicationId } } },
+    });
+    if (bound === undefined) throw new Error("The importer of the contributor sheets selects no sheet.");
+    return bound;
+  }
+
+  /** Applies the synthetic website data and gives one of its replications the identifier of a real study. */
+  async function applyWebsiteWith(replicationId: string): Promise<void> {
+    await applyWebsite();
+    const model = (await adminDb.doc("replications/AlphaBeta2001").get()).data();
+    if (model === undefined) throw new Error("The synthetic website data holds no replication AlphaBeta2001.");
+    await adminDb.doc(`replications/${replicationId}`).set(model);
+    // The identifier resolves through the index of spellings, as every spelling does.
+    const folded = replicationId.toLowerCase();
+    const aliases = await adminDb.collection("replications/AlphaBeta2001/aliases").get();
+    const canonical = aliases.docs.find((alias) => alias.get("aliasFolded") === "alphabeta2001");
+    const index = (await adminDb.doc("studyAliasIndex/alphabeta2001").get()).data();
+    if (canonical === undefined || index === undefined) throw new Error("AlphaBeta2001 has no spelling of its own.");
+    await adminDb.doc(`replications/${replicationId}/aliases/${canonical.id}`).set({
+      ...canonical.data(),
+      replicationId,
+      alias: replicationId,
+      aliasFolded: folded,
+    });
+    await adminDb.doc(`studyAliasIndex/${folded}`).set({ ...index, replicationIds: [replicationId] });
+  }
+
+  const SIGNUP = {
+    decidedBy: "programmeLead",
+    decidedOn: "2026-11-14",
+    reference: "docs/MIGRATION_PLAN.md, section 11, question 11",
+  };
+  const CELLS = { ...SIGNUP, reference: "docs/MIGRATION_PLAN.md, section 11, question 12" };
+  const tableOf = async (name: SheetName) => (await adminDb.doc(`contributorTables/${tableIdOf(name)}`).get()).data();
+  const openQuestions = async (name: SheetName) =>
+    (await itemsOf(name, "statusQuestion")).flatMap((item) =>
+      item.candidates.map((candidate: { valueSource: string }) => candidate.valueSource),
+    );
+
+  /** The invented list with its two reserved positions at 12 and 13, as in the sheet of the answer. */
+  const reserved = (between: readonly FixtureRow[]): ContributorSheetFixture =>
+    withRows(EPSILON_SHEET, [
+      personRow({ order: 11, first: "Eli", surname: "Madeup", roles: ["software"], orcid: ORCID_ELI }),
+      ...between,
+      personRow({ order: 14, first: "Max", surname: "Dummy", roles: ["software"], orcid: ORCID_MAX }),
+      personRow({ order: 15, first: "Nia", surname: "Imagined", roles: ["investigation"] }),
+      { filler: 5 },
+    ]);
+  const nobody = (order: number) => personRow({ order, first: null, surname: null });
+
+  it("drops the numbered positions without a name, moves the later authors up and reads the iDs under Funding 2", async () => {
+    await applyWebsiteWith("BuschVanRullen2010");
+    const bound = answered("epsilon", "BuschVanRullen2010");
+    const file = await workbookFile(reserved([nobody(12), nobody(13)]));
+    const report = await run(bound, file, "apply");
+    expect(report.tabs[0]).toMatchObject({ imported: 3, unaccounted: 0 });
+
+    const before = await contributorOf("epsilon", "Eli", "Madeup");
+    expect(before).toMatchObject({ orderInPublication: 11, orcid: ORCID_ELI });
+    expect(before).not.toHaveProperty("orderDecision");
+    // The decided order is marked as one, beside the number that the sheet holds.
+    expect(await contributorOf("epsilon", "Max", "Dummy")).toMatchObject({
+      orderInPublication: 12,
+      orderDecision: { orderSource: 14, decision: CELLS },
+      orcid: ORCID_MAX,
+    });
+    expect(await contributorOf("epsilon", "Nia", "Imagined")).toMatchObject({
+      orderInPublication: 13,
+      orderDecision: { orderSource: 15, decision: CELLS },
+    });
+    // The answer settles both questions, and the rows stay in the source records.
+    expect(await itemsOf("epsilon", "annotationReview")).toEqual([]);
+    expect(await itemsOf("epsilon", "structureChange")).toEqual([]);
+    expect(report.tabs[0]?.rows).toMatchObject({ placeholder: 2 });
+    expect(await schemaProblems()).toEqual([]);
+
+    expect((await run(bound, file, "apply")).documentsWritten).toBe(0);
+    expect((await verify(bound, file)).filter((check) => !check.passed)).toEqual([]);
+  });
+
+  it("drops no position at which somebody has been entered since, and follows the sheet once it is renumbered", async () => {
+    await applyWebsiteWith("BuschVanRullen2010");
+    const bound = answered("epsilon", "BuschVanRullen2010");
+    const orders = async () =>
+      Promise.all(
+        [
+          ["Max", "Dummy"],
+          ["Nia", "Imagined"],
+        ].map(async ([first = "", surname = ""]) => {
+          const found = await contributorOf("epsilon", first, surname);
+          return [found?.orderInPublication, found?.orderDecision?.orderSource];
+        }),
+      );
+    await run(bound, await workbookFile(reserved([nobody(12), nobody(13)])), "apply");
+    // Position 12 is taken: only position 13 is dropped.
+    const taken = personRow({ order: 12, first: "Lu", surname: "Sample", roles: ["resources"] });
+    await run(bound, await workbookFile(reserved([taken, nobody(13)])), "apply");
+    expect(await contributorOf("epsilon", "Lu", "Sample")).toMatchObject({ orderInPublication: 12 });
+    expect(await orders()).toEqual([
+      [13, 14],
+      [14, 15],
+    ]);
+    // A row that says anything beside its number is no empty position, and a person looks at it.
+    const remark = personRow({ order: 13, first: null, surname: null, conflict: "an invented remark" });
+    await run(bound, await workbookFile(reserved([taken, remark])), "apply");
+    expect(await orders()).toEqual([
+      [14, undefined],
+      [15, undefined],
+    ]);
+    expect(await itemsOf("epsilon", "annotationReview")).toHaveLength(1);
+  });
+
+  it("reads the two columns without a header, and asks nothing about the yellow row", async () => {
+    await applyWebsiteWith("AmodioMaster2008");
+    const bound = answered("alpha-gamma", "AmodioMaster2008");
+    await run(bound, await workbookFile(ALPHA_GAMMA_SHEET), "apply");
+    expect(await contributorOf("alpha-gamma", "Lu", "Sample")).toMatchObject({
+      orderInPublication: 6,
+      agreementSource: "FALSE",
+    });
+    expect(await itemsOf("alpha-gamma", "structureChange")).toEqual([]);
+    expect(await itemsOf("alpha-gamma", "formattingSignal")).toEqual([]);
+
+    // Another colour is no part of the answer.
+    const blue = withRows(ALPHA_GAMMA_SHEET, [
+      personRow({ order: 1, first: "Bo", surname: "Fictional", roles: ["validation"], fill: "FF99CCFF" }),
+      ...ALPHA_GAMMA_SHEET.rows.slice(2),
+    ]);
+    await run(bound, await workbookFile(blue), "apply");
+    expect(await itemsOf("alpha-gamma", "formattingSignal")).toHaveLength(1);
+  });
+
+  it("needs no answer for a column once the sheet has a header for it", async () => {
+    await applyWebsiteWith("AmodioMaster2008");
+    const headed = { columns: sheetColumns({ agreement: true }), rows: ALPHA_GAMMA_SHEET.rows };
+    await run(answered("alpha-gamma", "AmodioMaster2008"), await workbookFile(headed), "apply");
+    expect(await contributorOf("alpha-gamma", "Lu", "Sample")).toMatchObject({
+      orderInPublication: 6,
+      agreementSource: "FALSE",
+    });
+    expect(await itemsOf("alpha-gamma", "structureChange")).toEqual([]);
+  });
+
+  it("marks the table as a sign-up table with the decision, and leaves the other questions open", async () => {
+    await applyWebsiteWith("DelCul2007");
+    const bound = answered("delta", "DelCul2007");
+    await run(bound, await workbookFile(DELTA_SHEET), "apply");
+    expect(await tableOf("delta")).toMatchObject({ isOnlySignupTable: true, signupDecision: SIGNUP });
+    expect((await openQuestions("delta")).sort()).toEqual(["isPublished", "manuscriptId"]);
+    // A sheet that no answer covers is still a question.
+    await applySheet("alpha-beta");
+    expect(await tableOf("alpha-beta")).not.toHaveProperty("signupDecision");
+    expect((await openQuestions("alpha-beta")).sort()).toEqual(["isOnlySignupTable", "isPublished", "manuscriptId"]);
+  });
+
+  it("queues a table that says otherwise, and never puts the decision beside another value", async () => {
+    await applyWebsiteWith("DelCul2007");
+    const bound = answered("delta", "DelCul2007");
+    const file = await workbookFile(DELTA_SHEET);
+    await run(bound, file, "apply");
+    await adminDb.doc(`contributorTables/${tableIdOf("delta")}`).update({ isOnlySignupTable: false });
+    await run(bound, file, "apply");
+    const table = await tableOf("delta");
+    expect(table).toMatchObject({ isOnlySignupTable: false });
+    expect(table).not.toHaveProperty("signupDecision");
+    expect((await itemsOf("delta", "valueConflict")).map((item) => item.field)).toContain("isOnlySignupTable");
+  });
+});
+
 describe("a contributor sheet that changes", () => {
   it("follows the source where a field still holds what the sheet said, and leaves an edit of the portal alone", async () => {
     await applyWebsite();
