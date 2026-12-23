@@ -173,6 +173,29 @@ describe("seed:lookups", () => {
     expect((await adminDb.doc("statusDefinitions/replication__paused").get()).get("label")).toBe("On hold");
   });
 
+  it("only counts what is missing when it is told not to write", async () => {
+    const looked = await seedLookups(adminDb, PROJECT_ID, new Date(), false);
+    expect(looked).toEqual({ projectId: PROJECT_ID, created: SEEDS.length, unchanged: 0, different: [] });
+    expect(await writeTimes()).toEqual({});
+  });
+
+  it("reaches a real project only with the flag, its name and credentials, outside the emulators", async () => {
+    const real = ["seed:lookups", "--production", "--project", "an-invented-project"];
+    for (const [args, environment, reason] of [
+      [real, withEmulators, "the target is in doubt"],
+      [real, {}, "GOOGLE_APPLICATION_CREDENTIALS is not set"],
+      [["seed:lookups", "--production"], {}, "needs the project named"],
+      [["seed:lookups", "--production", "--project", PROJECT_ID], {}, "demonstration project"],
+      [["seed:lookups", "--project", "an-invented-project"], withEmulators, "only together with --production"],
+      [["seed:lookups", "--everything"], withEmulators, "Usage: seed:lookups"],
+    ] as const) {
+      const result = runCli([...args], { GOOGLE_APPLICATION_CREDENTIALS: undefined, ...environment });
+      expect(result.status, reason).toBe(2);
+      expect(result.stderr).toContain(reason);
+    }
+    expect(await writeTimes()).toEqual({});
+  });
+
   it("needs the Firestore emulator and no other", async () => {
     const result = runCli(["seed:lookups"], {
       ...withEmulators,

@@ -20,13 +20,13 @@ import {
 } from "@eegml/shared";
 import { Timestamp } from "firebase-admin/firestore";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { websiteRoot } from "../../scripts/paths.mjs";
 import { confirmAgreedLeads } from "../../tools/src/commands/confirm-agreed-leads";
 import { migrateManuscriptIds } from "../../tools/src/commands/migrate-manuscript-ids";
 import { createdFields } from "../../tools/src/import/context";
 import { type WebsiteFixture, websiteFixture, writeWebsiteFixture } from "../../tools/src/import/fixtures/website";
 import { importer as website } from "../../tools/src/import/sources/website-data";
 import { adminDb } from "../support/admin";
-import { PORTAL_ROOT } from "../support/emulators";
 import {
   allDocuments,
   differences,
@@ -786,7 +786,7 @@ describe("the website importer when the files change", () => {
 });
 
 describe("the website importer on the public files of this repository", () => {
-  const repositoryData = path.join(PORTAL_ROOT, "..", "data");
+  const repositoryData = path.join(websiteRoot(), "data");
   const lines = (file: string) =>
     readFileSync(path.join(repositoryData, file), "utf8")
       .split(/\r\n|\n|\r/)

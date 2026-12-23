@@ -35,6 +35,7 @@ import {
 } from "../../ops/procedure.mjs";
 import { restoreLiveCommands } from "../../ops/restore-live.mjs";
 import { restoreScratchCommands } from "../../ops/restore-scratch.mjs";
+import { corsFile, corsRule, storageCorsCommands } from "../../ops/storage-cors.mjs";
 import { PORTAL_ROOT, sourceFiles } from "./support";
 
 // Invented identifiers in the shape an administrator would supply. They name no real project.
@@ -275,6 +276,32 @@ describe("the backup procedure", () => {
       ProcedureRefusal,
     );
     expect(() => backupSetupCommands(INVENTED, "eegml-other", "123456789")).toThrow(/not the production project/);
+  });
+});
+
+describe("the CORS rule of the files bucket", () => {
+  it("allows the site of its environment to read, and nothing else", () => {
+    for (const environment of Object.values(ENVIRONMENTS)) {
+      const rule = JSON.parse(readFileSync(corsFile(environment.name), "utf8"));
+      expect(rule).toEqual(corsRule(environment.siteOrigin));
+      expect(rule[0]).toMatchObject({ origin: [environment.siteOrigin], method: ["GET"] });
+      expect(environment.siteOrigin).not.toContain("*");
+    }
+  });
+
+  it("is set on the bucket of the environment from the reviewed file", () => {
+    const commands = storageCorsCommands(INVENTED, "eegml-portal-live").map(commandLine);
+    expect(commands).toHaveLength(1);
+    expect(commands[0]).toMatch(
+      /^gcloud storage buckets update gs:\/\/eegml-portal-live\.firebasestorage\.app --project=eegml-portal-live --cors-file=\S*storage-cors\.production\.json$/,
+    );
+  });
+
+  it("refuses the placeholder environment and a project that is not the environment's", () => {
+    expect(() => storageCorsCommands(ENVIRONMENTS.staging, "eegml-portal-try")).toThrow(ProcedureRefusal);
+    expect(() => storageCorsCommands(INVENTED, "eegml-other")).toThrow(/not the production project/);
+    const unnamed = { ...INVENTED, siteOrigin: ENVIRONMENTS.staging.siteOrigin };
+    expect(() => storageCorsCommands(unnamed, "eegml-portal-live")).toThrow(/site origin is still the placeholder/);
   });
 });
 

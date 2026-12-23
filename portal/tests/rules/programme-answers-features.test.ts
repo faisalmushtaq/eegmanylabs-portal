@@ -7,7 +7,7 @@
 // team and by programme staff (questions 10 and 23); and the basis on which an import confirmed a
 // lead is written by trusted code.
 // Fixtures are synthetic: fictitious accounts and studies on the example.org domain.
-import { hypothesisId, replicationMembershipId } from "@eegml/shared";
+import { hypothesisId, replicationMembershipId, replicationScopeKey } from "@eegml/shared";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, limit, setDoc, where } from "firebase/firestore";
 import { afterAll, beforeAll, describe, it } from "vitest";
@@ -293,7 +293,7 @@ describe("the decision behind a value of a contributor sheet", () => {
       contributorTableId: "table-1",
       personId: null,
     };
-    const scoped = { scopeKeys: [`replication:${OWN_REPLICATION}`] };
+    const scoped = { scopeKeys: [replicationScopeKey(OWN_REPLICATION)] };
     await expectOutcomes({
       "the programme administrator creates a table without a decision": [
         "allowed",

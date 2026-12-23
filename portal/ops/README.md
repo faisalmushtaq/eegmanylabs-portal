@@ -21,6 +21,7 @@ A procedure refuses to start without `--project`, refuses a placeholder, a demon
 | `secret-references.mjs` | Finds every secret the functions code asks for, for the preflight and for `tests/architecture/least-privilege.test.ts` |
 | `procedure.mjs` | What every procedure shares: the explicit project, the refusals, the printed plan, the typed confirmation, the skip checks and the clean-up |
 | `iam-plan.mjs` | Creates the secrets, then the service accounts with exactly the roles of the specification, lets the deployer act as the runtime account and takes the editor role from the Compute Engine default account |
+| `storage-cors.mjs`, `storage-cors.staging.json`, `storage-cors.production.json` | The rule that lets the site of the environment, and no other, read files from its Storage bucket in a browser |
 | `backup-setup.mjs`, `backup-lifecycle.json` | The services, point-in-time recovery, the backup schedules, the nightly managed export, the daily copy of files with the Storage Transfer agent's access, and the locked log bucket of the governance ledger |
 | `restore-scratch.mjs` | A restore of a chosen minute into the scratch project, compared with a clone of the same minute, then cleaned up |
 | `restore-live.mjs` | A restore of the live database to a chosen minute, followed by the replay of the governance ledger |

@@ -216,11 +216,11 @@ Before anyone signs in, the operator completes the configuration of the project:
 | Action | Command or place | Who | Approval |
 |---|---|---|---|
 | Add the staging site origin to the authorised domains of Authentication | Firebase console, Authentication, Settings | Operator | Programme administrator |
-| Allow the site origin to read the files of pages from the Storage bucket (CORS for `GET`) | `gcloud storage buckets update gs://<bucket> --cors-file=<file>`. No CORS file exists in the repository yet; it is to be added to `portal/ops/` and reviewed before this step | Operator | Programme administrator |
+| Allow the site origin to read the files of pages from the Storage bucket (CORS for `GET`) | `node ops/storage-cors.mjs --environment staging --project <staging>`, then the same with `--execute`. It applies `portal/ops/storage-cors.staging.json`, whose origin is filled in with `siteOrigin` in step 1 and checked against it by a test | Operator | Programme administrator |
 | Bootstrap the first programme administrator of staging | `npm run --silent -w @eegml/tools cli -- admin:bootstrap --email <address> --production --project <staging>`, outside the emulator wrapper, with the identity hash key of step 2 in the environment | Operator | Programme administrator whose address is used |
 | Configure the custom domain, if decision 4 chose one | Pages settings, then the DNS record, then "Enforce HTTPS" | Repository administrator and DNS account holder | Programme administrator |
 
-The seed tools refuse any target that is not an emulator, and so does `seed:lookups`. The lookup data that the portal relies on (status definitions, count categories and the onboarding checklist template) therefore needs either a reviewed `--production --project` mode for `seed:lookups` or entry by hand on staging. This gap has to be closed before step 9.
+The lookup data that the portal relies on (status definitions, count categories and the onboarding checklist template) is then written with `npm run --silent -w @eegml/tools cli -- seed:lookups --production --project <staging>`, outside the emulator wrapper and with short-lived credentials in `GOOGLE_APPLICATION_CREDENTIALS`. It says what is missing and writes nothing until `--apply` is added, and it never changes a document that exists. The mode has been tested for its refusals and against the emulator, and never against a real project. Every other seed tool refuses any target that is not an emulator.
 
 Rollback: run the publishing workflow on the previously published commit, or switch Pages off for the staging site. Remove the authorised domain and the CORS rule if the site is withdrawn.
 

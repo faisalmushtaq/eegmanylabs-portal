@@ -19,11 +19,12 @@ import {
 } from "@eegml/shared";
 import { Timestamp } from "firebase-admin/firestore";
 import { beforeEach, describe, expect, it } from "vitest";
+import { websiteRoot } from "../../scripts/paths.mjs";
 import { recordedCommand, verifyPublication } from "../../tools/src/commands/publish-verify";
 import { adminDb } from "../support/admin";
-import { clearFirestore, PORTAL_ROOT } from "../support/emulators";
+import { clearFirestore } from "../support/emulators";
 
-const SITE_ROOT = path.resolve(PORTAL_ROOT, "..");
+const SITE_ROOT = websiteRoot();
 const BATCH = "publishVerifySynthetic";
 
 /**
