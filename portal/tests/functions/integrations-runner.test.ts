@@ -488,12 +488,14 @@ describe("the Drive change feed and push notifications", () => {
   });
 
   it("answers unknown channels and wrong tokens with 404, and enqueues one read for each new message only", async () => {
-    const fake = workspaceFake();
-    const dependencies = jobDependencies(fake.adapters());
+    // One clock for both: a channel lasts a week, so a fake at the present time would find it expired.
+    const clock = new TestClock();
+    const fake = workspaceFake(clock);
+    const dependencies = jobDependencies(fake.adapters(), clock);
     const channelId = await renewDriveChannel(dependencies, "https://receiver.example.org/hook");
     const [opening] = fake.takeNotifications();
     expect(opening?.resourceState).toBe("sync");
-    const at = new Date();
+    const at = clock.now();
     const headers = (token: string, messageNumber: number, resourceState = "change") => ({
       channelId,
       token,
